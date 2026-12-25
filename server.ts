@@ -26,8 +26,17 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   next(err);
 });
 
-// Session signing secret (from env or ephemeral in-memory random bytes)
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Session signing secret (prefers SESSION_SECRET, else derived from ADMIN_PASSCODE so logins survive restarts)
+const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+function getSessionSecret(): string {
+  const explicit = (process.env.SESSION_SECRET || '').trim();
+  if (explicit) return explicit;
+  const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+  if (envPasscode) {
+    return crypto.createHash('sha256').update(`trilok-sess-v1:${envPasscode}`).digest('hex');
+  }
+  return EPHEMERAL_SESSION_SECRET;
+}
 const SESSION_COOKIE_NAME = 'trilok_admin_sess';
 const TEN_YEARS_SECONDS = 10 * 365 * 24 * 60 * 60;
 
@@ -87,7 +96,7 @@ function verifyPasscode(candidate: string): boolean {
 
 function signSessionToken(payload: { role: 'admin'; iat: number }): string {
   const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(data).digest('base64url');
   return `${data}.${sig}`;
 }
 
@@ -96,7 +105,7 @@ function verifySessionToken(token: string | undefined): boolean {
   const parts = token.split('.');
   if (parts.length !== 2) return false;
   const [data, sig] = parts;
-  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(data).digest('base64url');
   if (!safeEqualHex(sig, expectedSig)) return false;
   try {
     const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
