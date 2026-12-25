@@ -39,21 +39,32 @@ export async function setupAdminPasscode(
 export async function loginAdminPasscode(
   passcode: string
 ): Promise<{ ok: boolean; error?: string; needsSetup?: boolean }> {
-  const res = await fetch('/api/admin/auth/login', {
-    method: 'POST',
-    credentials: 'include',
-    headers: DEFAULT_HEADERS,
-    body: JSON.stringify({ passcode }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  try {
+    const res = await fetch('/api/admin/auth/login', {
+      method: 'POST',
+      credentials: 'include',
+      headers: DEFAULT_HEADERS,
+      body: JSON.stringify({ passcode: passcode.trim() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const fallback =
+        res.status === 401
+          ? 'Incorrect admin password.'
+          : 'Could not reach the login server. Please refresh and try again.';
+      return {
+        ok: false,
+        error: data.error || fallback,
+        needsSetup: Boolean(data.needsSetup),
+      };
+    }
+    return { ok: true };
+  } catch {
     return {
       ok: false,
-      error: data.error || 'Incorrect admin password.',
-      needsSetup: Boolean(data.needsSetup),
+      error: 'Connection error. Please check your internet and try again.',
     };
   }
-  return { ok: true };
 }
 
 export async function logoutAdminSession(): Promise<void> {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, KeyRound, Lock } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BUSINESS_NAME, LOGO_URL, TELUGU_TAGLINE } from '../types';
 import { loginAdminPasscode, setupAdminPasscode } from '../lib/api';
@@ -15,6 +15,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 }) => {
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -49,7 +50,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
     }
 
     setBusy(true);
-    const res = await loginAdminPasscode(passcode);
+    const res = await loginAdminPasscode(passcode.trim());
     setBusy(false);
     if (!res.ok) {
       setErrorMsg(res.error || 'Incorrect admin password.');
@@ -94,20 +95,38 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             </p>
           )}
 
-          <input
-            type="password"
-            autoFocus
-            required
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            placeholder={needsSetup ? 'Create admin password' : 'Admin password'}
-            className="w-full rounded-lg border border-[#26344E] bg-[#090D16] px-4 py-3 text-sm text-white placeholder-[#64748B] focus:outline-none focus:border-[#D9B86A]"
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              autoFocus
+              required
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete={needsSetup ? 'new-password' : 'current-password'}
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              placeholder={needsSetup ? 'Create admin password' : 'Admin password'}
+              className="w-full rounded-lg border border-[#26344E] bg-[#090D16] pl-4 pr-11 py-3 text-sm text-white placeholder-[#64748B] focus:outline-none focus:border-[#D9B86A]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#D9B86A] transition-colors cursor-pointer"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
 
           {needsSetup && (
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               required
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="new-password"
               value={confirmPasscode}
               onChange={(e) => setConfirmPasscode(e.target.value)}
               placeholder="Confirm admin password"

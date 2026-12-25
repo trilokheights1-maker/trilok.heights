@@ -63,15 +63,17 @@ function safeEqualHex(a: string, b: string): boolean {
 }
 
 function verifyPasscode(candidate: string): boolean {
+  const normalizedCandidate = candidate.trim();
+  if (!normalizedCandidate) return false;
   const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
   if (envPasscode.length > 0) {
-    const candidateDigest = crypto.createHash('sha256').update(candidate).digest('hex');
+    const candidateDigest = crypto.createHash('sha256').update(normalizedCandidate).digest('hex');
     const envDigest = crypto.createHash('sha256').update(envPasscode).digest('hex');
     return safeEqualHex(candidateDigest, envDigest);
   }
   const claimed = loadClaimedHash();
   if (!claimed) return false;
-  const computed = hashPasscode(candidate, claimed.salt).hash;
+  const computed = hashPasscode(normalizedCandidate, claimed.salt).hash;
   return safeEqualHex(computed, claimed.hash);
 }
 
