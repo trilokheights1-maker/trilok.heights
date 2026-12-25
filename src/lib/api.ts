@@ -39,19 +39,26 @@ export async function setupAdminPasscode(
 export async function loginAdminPasscode(
   passcode: string
 ): Promise<{ ok: boolean; error?: string; needsSetup?: boolean }> {
-  try {
-    const res = await fetch('/api/admin/auth/login', {
+  const attempt = async () =>
+    fetch('/api/admin/auth/login', {
       method: 'POST',
       credentials: 'include',
       headers: DEFAULT_HEADERS,
       body: JSON.stringify({ passcode: passcode.trim() }),
     });
+
+  try {
+    let res = await attempt();
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      await new Promise((r) => setTimeout(r, 600));
+      res = await attempt();
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const fallback =
         res.status === 401
           ? 'Incorrect admin password.'
-          : 'Could not reach the login server. Please refresh and try again.';
+          : `Login server error (${res.status}). Please refresh and try again.`;
       return {
         ok: false,
         error: data.error || fallback,

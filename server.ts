@@ -1,4 +1,5 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -17,6 +18,13 @@ const isProd = process.env.NODE_ENV === 'production';
 // Trust reverse proxy headers inside AI Studio / Cloud Run
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (req.path.startsWith('/api/') && err) {
+    res.status(400).json({ error: 'Invalid request body. Please refresh and try again.' });
+    return;
+  }
+  next(err);
+});
 
 // Session signing secret (from env or ephemeral in-memory random bytes)
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
