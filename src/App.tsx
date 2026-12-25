@@ -13,6 +13,7 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 const AdminGate: React.FC = () => {
   const [serverChecked, setServerChecked] = useState(false);
   const [serverAuthed, setServerAuthed] = useState(false);
+  const [serverReachable, setServerReachable] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [fcmConfigured, setFcmConfigured] = useState(false);
   const [authReady, setAuthReady] = useState(false);
@@ -21,6 +22,7 @@ const AdminGate: React.FC = () => {
   const refreshServerStatus = async () => {
     const status = await fetchAdminAuthStatus();
     setServerAuthed(status.authenticated);
+    setServerReachable(status.serverReachable);
     setNeedsSetup(status.needsSetup);
     setFcmConfigured(status.fcmConfigured);
     setServerChecked(true);
@@ -35,6 +37,19 @@ const AdminGate: React.FC = () => {
     return unsub;
   }, []);
 
+  // Unregister any stale dev service worker left over from earlier preview sessions
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.DEV) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => {
+          if (reg.active?.scriptURL.includes('dev-sw') || reg.installing?.scriptURL.includes('dev-sw')) {
+            void reg.unregister();
+          }
+        });
+      }).catch(() => {});
+    }
+  }, []);
+
   if (!serverChecked || !authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0B1220] text-[#E8D097] text-sm">
@@ -43,11 +58,19 @@ const AdminGate: React.FC = () => {
     );
   }
 
-  // Whoever verifies the admin password enters the dashboard immediately and stays logged in
-  if (!serverAuthed) {
+  const isVerifiedOwnerGoogle =
+    Boolean(firebaseUser?.emailVerified) &&
+    firebaseUser?.email?.toLowerCase() === 'trilok.heights1@gmail.com';
+
+  // Enter dashboard if password session is active OR verified owner Google account is signed in
+  if (!serverAuthed && !isVerifiedOwnerGoogle) {
     return (
       <AdminLoginPage
         needsSetup={needsSetup}
+        serverReachable={serverReachable}
+        onRetryServer={() => {
+          void refreshServerStatus();
+        }}
         onServerAuthSuccess={() => {
           setServerAuthed(true);
           setNeedsSetup(false);

@@ -114,23 +114,38 @@ function parseCookies(header: string | undefined): Record<string, string> {
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    out[key] = decodeURIComponent(val);
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
   }
   return out;
 }
 
-function setAdminCookie(res: Response, token: string): void {
+function isHttpsRequest(req: Request): boolean {
+  const forwardedProto = req.get('X-Forwarded-Proto') || '';
+  return req.secure || forwardedProto.split(',')[0].trim() === 'https';
+}
+
+function setAdminCookie(req: Request, res: Response, token: string): void {
   const expires = new Date(Date.now() + TEN_YEARS_SECONDS * 1000).toUTCString();
+  const attrs = isHttpsRequest(req)
+    ? 'HttpOnly; Secure; SameSite=None; Partitioned'
+    : 'HttpOnly; SameSite=Lax';
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${TEN_YEARS_SECONDS}; Expires=${expires}; HttpOnly; Secure; SameSite=None; Partitioned`
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${TEN_YEARS_SECONDS}; Expires=${expires}; ${attrs}`
   );
 }
 
-function clearAdminCookie(res: Response): void {
+function clearAdminCookie(req: Request, res: Response): void {
+  const attrs = isHttpsRequest(req)
+    ? 'HttpOnly; Secure; SameSite=None; Partitioned'
+    : 'HttpOnly; SameSite=Lax';
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None; Partitioned`
+    `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; ${attrs}`
   );
 }
 
@@ -173,6 +188,12 @@ function checkRateLimit(ip: string): boolean {
 // ---------------------------------------------------------
 // Admin Auth Routes
 // ---------------------------------------------------------
+app.use('/api/admin', (_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
+
 app.get('/api/admin/auth/status', (req: Request, res: Response) => {
   const envConfigured = (process.env.ADMIN_PASSCODE || '').trim().length > 0;
   const claimed = loadClaimedHash() !== null;
@@ -203,7 +224,7 @@ app.post('/api/admin/auth/setup', csrfGuard, (req: Request, res: Response) => {
   const { salt, hash } = hashPasscode(passcode);
   saveClaimedHash({ salt, hash, createdAt: new Date().toISOString() });
   const token = signSessionToken({ role: 'admin', iat: Date.now() });
-  setAdminCookie(res, token);
+  setAdminCookie(req, res, token);
   res.json({ authenticated: true });
 });
 
@@ -226,12 +247,12 @@ app.post('/api/admin/auth/login', csrfGuard, (req: Request, res: Response) => {
   // Valid password always succeeds with a persistent session cookie (unlimited concurrent devices)
   loginAttempts.delete(req.ip || 'unknown');
   const token = signSessionToken({ role: 'admin', iat: Date.now() });
-  setAdminCookie(res, token);
+  setAdminCookie(req, res, token);
   res.json({ authenticated: true });
 });
 
-app.post('/api/admin/auth/logout', csrfGuard, (_req: Request, res: Response) => {
-  clearAdminCookie(res);
+app.post('/api/admin/auth/logout', csrfGuard, (req: Request, res: Response) => {
+  clearAdminCookie(req, res);
   res.json({ authenticated: false });
 });
 
