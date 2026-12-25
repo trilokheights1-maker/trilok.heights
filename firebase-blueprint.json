@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "Booking": {
+      "title": "Booking",
+      "description": "A wedding guest accommodation booking request submitted by a customer.",
+      "type": "object",
+      "properties": {
+        "bookingCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^TH-[0-9]{8}-[A-Z0-9]{4}$",
+          "description": "Human-readable unique booking reference code."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Customer full name."
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^(\\+91)?[6-9][0-9]{9}$",
+          "description": "Indian mobile number."
+        },
+        "checkIn": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Check-in date in YYYY-MM-DD format."
+        },
+        "checkOut": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Check-out date in YYYY-MM-DD format."
+        },
+        "nights": {
+          "type": "number",
+          "description": "Number of nights between check-in and check-out."
+        },
+        "guests": {
+          "type": "number",
+          "description": "Total number of wedding guests staying."
+        },
+        "requirements": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Optional special requirements from the guest."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Confirmed", "Declined", "Cancelled"],
+          "description": "Current lifecycle status of the booking request."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Internal admin note regarding the booking."
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Server timestamp when booking was requested."
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Server timestamp when booking was last updated."
+        }
+      },
+      "required": [
+        "bookingCode",
+        "fullName",
+        "mobile",
+        "checkIn",
+        "checkOut",
+        "nights",
+        "guests",
+        "requirements",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "An accommodation photograph displayed in the public website gallery.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display title of the photograph."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Short caption describing the room or space."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Exterior", "Suites", "Living", "Dining", "Facilities"],
+          "description": "Category for gallery organization."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Firebase Storage or local asset image URL."
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Firebase Storage path when uploaded via admin gallery manager."
+        },
+        "order": {
+          "type": "number",
+          "description": "Display sort order in the gallery grid."
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Creation timestamp."
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Last modification timestamp."
+        }
+      },
+      "required": ["title", "description", "category", "imageUrl", "order", "createdAt", "updatedAt"]
+    },
+    "AvailabilityDate": {
+      "title": "AvailabilityDate",
+      "description": "A non-PII date entry representing a confirmed stay or manually blocked date.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date string in YYYY-MM-DD format."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["confirmed", "blocked"],
+          "description": "Reason the date is unavailable."
+        },
+        "bookingRefId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional booking document ID when reserved via confirmation."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional admin label for manually blocked dates."
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Server timestamp when availability record was updated."
+        }
+      },
+      "required": ["dateKey", "type", "updatedAt"]
+    },
+    "AdminPublicConfig": {
+      "title": "AdminPublicConfig",
+      "description": "Global facility availability switch and guest capacity settings readable by the public homepage.",
+      "type": "object",
+      "properties": {
+        "isOpen": {
+          "type": "boolean",
+          "description": "True when OPEN and accepting bookings, false when BOOKED / unavailable."
+        },
+        "statusMessage": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional custom message shown to guests."
+        },
+        "maxGuests": {
+          "type": "number",
+          "description": "Maximum number of guests supported per booking request."
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": ["isOpen", "statusMessage", "maxGuests", "updatedAt"]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Admin alert triggered when a booking request arrives or requires attention.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["new_booking", "booking_cancelled", "booking_confirmed", "booking_declined", "system"],
+          "description": "Notification event category."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Short alert headline."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Summary containing guest name and stay dates without phone PII."
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Linked booking document ID."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Whether the admin has acknowledged the alert."
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Timestamp of notification creation."
+        }
+      },
+      "required": ["type", "title", "message", "read", "createdAt"]
+    },
+    "FcmToken": {
+      "title": "FcmToken",
+      "description": "Registered Firebase Cloud Messaging push token for an admin device.",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 512,
+          "description": "FCM registration token."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Human-readable device label."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated admin UID."
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "When the device token was registered."
+        }
+      },
+      "required": ["token", "ownerUid", "createdAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Marker document granting admin access to a specific verified Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Verified administrator email."
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp",
+          "description": "Timestamp granted."
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Private customer booking requests. Public can create Pending bookings; only admins can read, list, update, or delete."
+    },
+    "/gallery/{imageId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Publicly readable accommodation gallery items managed exclusively by admins."
+    },
+    "/availability/{dateKey}": {
+      "schema": { "$ref": "#/entities/AvailabilityDate" },
+      "description": "Publicly readable non-PII blocked/confirmed dates used to prevent double bookings."
+    },
+    "/adminSettings/publicConfig": {
+      "schema": { "$ref": "#/entities/AdminPublicConfig" },
+      "description": "Global OPEN/BOOKED switch and guest limits readable publicly and editable only by admins."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Admin alerts for incoming booking requests and state changes."
+    },
+    "/fcmTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmToken" },
+      "description": "Admin-only push notification registration tokens."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Verified administrator role directory."
+    }
+  }
+}

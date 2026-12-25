@@ -1,0 +1,258 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all (Pillar 1 Safety Net)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Helper Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.size() == 10 && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email == 'trilok.heights1@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isSafeImageUrl(url) {
+      return url is string && url.size() >= 1 && url.size() <= 1000 && (
+        url.matches('^https://.*') ||
+        url.matches('^/src/assets/.*') ||
+        url.matches('^/assets/.*')
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Pillar 2)
+    // ---------------------------------------------------------
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'bookingCode', 'fullName', 'mobile', 'checkIn', 'checkOut',
+          'nights', 'guests', 'requirements', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingCode', 'fullName', 'mobile', 'checkIn', 'checkOut',
+          'nights', 'guests', 'requirements', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingCode is string && data.bookingCode.size() >= 6 && data.bookingCode.size() <= 32 &&
+        data.bookingCode.matches('^TH-[0-9]{8}-[A-Z0-9]{4}$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.mobile is string && data.mobile.size() >= 10 && data.mobile.size() <= 15 &&
+        data.mobile.matches('^(\\+91)?[6-9][0-9]{9}$') &&
+        isValidDateKey(data.checkIn) &&
+        isValidDateKey(data.checkOut) &&
+        data.checkOut > data.checkIn &&
+        data.nights is number && data.nights >= 1 && data.nights <= 60 &&
+        data.guests is number && data.guests >= 1 && data.guests <= 200 &&
+        data.requirements is string && data.requirements.size() <= 600 &&
+        data.status in ['Pending', 'Confirmed', 'Declined', 'Cancelled'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['title', 'description', 'category', 'imageUrl', 'order', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'description', 'category', 'imageUrl', 'storagePath', 'order', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.category in ['Exterior', 'Suites', 'Living', 'Dining', 'Facilities'] &&
+        isSafeImageUrl(data.imageUrl) &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 400)) &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAvailability(data, dateKey) {
+      return data.keys().hasAll(['dateKey', 'type', 'updatedAt']) &&
+        data.keys().hasOnly(['dateKey', 'type', 'bookingRefId', 'note', 'updatedAt']) &&
+        data.dateKey == dateKey &&
+        isValidDateKey(data.dateKey) &&
+        data.type in ['confirmed', 'blocked'] &&
+        (!('bookingRefId' in data) || (data.bookingRefId is string && data.bookingRefId.size() <= 128)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicConfig(data) {
+      return data.keys().hasAll(['isOpen', 'statusMessage', 'maxGuests', 'updatedAt']) &&
+        data.keys().hasOnly(['isOpen', 'statusMessage', 'maxGuests', 'updatedAt']) &&
+        data.isOpen is bool &&
+        data.statusMessage is string && data.statusMessage.size() <= 240 &&
+        data.maxGuests is number && data.maxGuests >= 1 && data.maxGuests <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'message', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['type', 'title', 'message', 'bookingId', 'read', 'createdAt']) &&
+        data.type in ['new_booking', 'booking_cancelled', 'booking_confirmed', 'booking_declined', 'system'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        (!('bookingId' in data) || (data.bookingId is string && data.bookingId.size() <= 128)) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFcmToken(data) {
+      return data.keys().hasAll(['token', 'ownerUid', 'createdAt']) &&
+        data.keys().hasOnly(['token', 'deviceLabel', 'ownerUid', 'createdAt']) &&
+        data.token is string && data.token.size() >= 10 && data.token.size() <= 512 &&
+        data.ownerUid is string && data.ownerUid == request.auth.uid &&
+        (!('deviceLabel' in data) || (data.deviceLabel is string && data.deviceLabel.size() <= 120)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    // Bookings: PII isolated strictly to Admin; public can create Pending requests
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        !('adminNote' in incoming()) &&
+        (
+          !exists(/databases/$(database)/documents/adminSettings/publicConfig) ||
+          get(/databases/$(database)/documents/adminSettings/publicConfig).data.isOpen == true
+        );
+
+      allow update: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().bookingCode == existing().bookingCode &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Gallery: public read, admin-only write/manage
+    match /gallery/{imageId} {
+      allow get: if isValidId(imageId);
+      allow list: if true;
+      allow create: if isValidId(imageId) && isAdmin() && isValidGalleryItem(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(imageId) && isAdmin() && isValidGalleryItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'imageUrl', 'storagePath', 'order', 'updatedAt'
+        ]);
+      allow delete: if isValidId(imageId) && isAdmin();
+    }
+
+    // Availability calendar: non-PII blocked/confirmed dates readable by all to prevent double bookings
+    match /availability/{dateKey} {
+      allow get: if isValidDateKey(dateKey);
+      allow list: if true;
+      allow create, update: if isValidDateKey(dateKey) && isAdmin() &&
+        isValidAvailability(incoming(), dateKey) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidDateKey(dateKey) && isAdmin();
+    }
+
+    // Global availability switch & settings
+    match /adminSettings/publicConfig {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidPublicConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Admin Notifications feed
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Public can only create a new_booking alert atomically with a brand-new booking document
+      allow create: if isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().type == 'new_booking' &&
+            incoming().read == false &&
+            'bookingId' in incoming() &&
+            isValidId(incoming().bookingId) &&
+            !exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+            existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+          )
+        );
+
+      allow update: if isValidId(notificationId) &&
+        isAdmin() &&
+        isValidNotification(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // Admin FCM push tokens
+    match /fcmTokens/{tokenId} {
+      allow get: if isValidId(tokenId) && isAdmin();
+      allow list: if isAdmin() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isValidId(tokenId) && isAdmin() && isValidFcmToken(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(tokenId) && isAdmin() && isValidFcmToken(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['token', 'deviceLabel']);
+      allow delete: if isValidId(tokenId) && isAdmin();
+    }
+
+    // Admin role directory
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) && isAdmin() && isValidAdminRole(incoming()) &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+  }
+}

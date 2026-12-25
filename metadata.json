@@ -1,0 +1,6 @@
+{
+  "name": "Trilok Heights",
+  "description": "Premium wedding guest accommodation (విడిది ఇల్లు) booking platform with live availability calendar, image gallery, WhatsApp & Google Maps integration, and installable admin portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

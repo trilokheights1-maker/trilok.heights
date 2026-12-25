@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#0B1220"/>
+  <circle cx="64" cy="54" r="32" stroke="#D4AF5A" stroke-width="3.5" stroke-opacity="0.9"/>
+  <path d="M64 26L74 42V68H54V42L64 26Z" stroke="#D4AF5A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M44 50L54 44V70H44V50Z" stroke="#D4AF5A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M84 50L74 44V70H84V50Z" stroke="#D4AF5A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M36 78L64 60L92 78" stroke="#D4AF5A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="64" y="102" text-anchor="middle" fill="#D4AF5A" font-family="Georgia, serif" font-size="12" font-weight="700" letter-spacing="1.5">TRILOK</text>
+  <text x="64" y="114" text-anchor="middle" fill="#E6C97A" font-family="Georgia, serif" font-size="8" font-weight="600" letter-spacing="2">HEIGHTS</text>
+</svg>

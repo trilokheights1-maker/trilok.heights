@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-navy-950: #090D16;
+  --color-navy-900: #0B1220;
+  --color-navy-800: #131C31;
+  --color-navy-700: #1E2B45;
+  --color-gold-700: #8D6820;
+  --color-gold-600: #A87E2D;
+  --color-gold-500: #C9A14A;
+  --color-gold-400: #D9B86A;
+  --color-gold-300: #E8D097;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Attractive hospitality layered canvas (warm champagne ivory light / midnight royal navy dark) */
+.site-bg {
+  background-color: #f3ede2;
+  background-image:
+    radial-gradient(ellipse 90% 55% at 10% 12%, rgba(201, 161, 74, 0.16), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 92% 35%, rgba(15, 23, 42, 0.08), transparent 62%),
+    radial-gradient(ellipse 75% 45% at 20% 78%, rgba(201, 161, 74, 0.14), transparent 60%),
+    linear-gradient(180deg, #f6f1e7 0%, #efe8da 45%, #f4ede0 100%),
+    radial-gradient(rgba(168, 126, 45, 0.11) 0.9px, transparent 0.9px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+}
+
+.dark .site-bg {
+  background-color: #080d18;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 12% 10%, rgba(201, 161, 74, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 40%, rgba(30, 58, 95, 0.34), transparent 62%),
+    radial-gradient(ellipse 75% 45% at 22% 85%, rgba(201, 161, 74, 0.1), transparent 60%),
+    linear-gradient(180deg, #080d18 0%, #0d1527 48%, #080d18 100%),
+    radial-gradient(rgba(217, 184, 106, 0.08) 0.9px, transparent 0.9px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 30px 30px;
+}
+
+.section-tinted {
+  background-color: rgba(255, 252, 245, 0.58);
+}
+
+.dark .section-tinted {
+  background-color: rgba(16, 24, 42, 0.55);
+}
+
+/* Smooth reduced motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle luxury scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 126, 45, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 126, 45, 0.55);
+}
